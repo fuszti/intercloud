@@ -1,0 +1,11 @@
+data/
+.env
+__pycache__/
+**/__pycache__/
+*.pyc
+*.pyo
+.git/
+.gitignore
+*.md
+setup_google_auth.py
+client_secrets.json

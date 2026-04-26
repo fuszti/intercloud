@@ -1,0 +1,269 @@
+{% extends "base.html" %}
+{% block title %} — Dashboard{% endblock %}
+
+{% block header_extra %}
+<div style="margin-left:auto;display:flex;gap:.5rem;align-items:center">
+  <span class="badge {{ 'badge-ok' if icloud_ok else 'badge-err' }}">
+    iCloud {{ '✓' if icloud_ok else '✗' }}
+  </span>
+  <span class="badge {{ 'badge-ok' if gdrive_ok else 'badge-err' }}">
+    GDrive {{ '✓' if gdrive_ok else '✗' }}
+  </span>
+  <button class="btn btn-primary btn-sm" onclick="triggerSync()">Sync Now</button>
+</div>
+{% endblock %}
+
+{% block content %}
+
+<!-- Status bar -->
+<div class="card" style="padding:1rem 1.5rem">
+  <div class="status-bar">
+    <span>Interval: <strong>{{ sync_interval }} min</strong></span>
+    {% if last_sync_at %}<span>Last sync: <strong id="last-sync">{{ last_sync_at[:19].replace('T',' ') }} UTC</strong></span>{% endif %}
+    {% if next_run_at %}<span>Next sync: <strong id="next-run">{{ next_run_at[:19].replace('T',' ') }} UTC</strong></span>{% endif %}
+    <span id="sync-status" style="margin-left:auto"></span>
+  </div>
+</div>
+
+<!-- Sync Pairs -->
+<div class="card">
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:1rem">
+    <h2 style="margin:0">Sync Pairs</h2>
+    <button class="btn btn-primary btn-sm" onclick="openAddPair()">+ Add Pair</button>
+  </div>
+
+  {% if pairs %}
+  <table>
+    <thead><tr>
+      <th>iCloud folder</th>
+      <th>Google Drive folder</th>
+      <th>Enabled</th>
+      <th></th>
+    </tr></thead>
+    <tbody>
+    {% for p in pairs %}
+    <tr id="pair-{{ p.id }}">
+      <td>{{ p.icloud_path }}</td>
+      <td>{{ p.gdrive_path }}</td>
+      <td>
+        <input type="checkbox" {{ 'checked' if p.enabled }} onchange="togglePair({{ p.id }}, this.checked)">
+      </td>
+      <td style="text-align:right;white-space:nowrap">
+        <button class="btn btn-primary btn-sm" onclick="syncPair({{ p.id }})">Sync</button>
+        <button class="btn btn-danger btn-sm" onclick="deletePair({{ p.id }})">Remove</button>
+      </td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <p style="color:#9ca3af;font-size:.875rem">No sync pairs configured. Add one above.</p>
+  {% endif %}
+</div>
+
+<!-- Add Pair Modal -->
+<div id="modal-overlay" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.4);z-index:100;align-items:center;justify-content:center">
+  <div class="card" style="width:700px;max-width:95vw;max-height:90vh;overflow-y:auto">
+    <h2 style="margin-bottom:1rem">Add Sync Pair</h2>
+    <div class="row">
+      <div class="col">
+        <h3 style="font-size:.875rem;font-weight:600;margin-bottom:.5rem">iCloud Drive folder</h3>
+        <div class="breadcrumb" id="ic-breadcrumb">/ (root)</div>
+        <ul class="folder-list" id="ic-folder-list"></ul>
+        <input type="hidden" id="ic-selected-path" value="">
+        <div style="margin-top:.5rem;font-size:.8rem;color:#374151">Selected: <span id="ic-selected-label" style="font-weight:600">none</span></div>
+      </div>
+      <div class="col">
+        <h3 style="font-size:.875rem;font-weight:600;margin-bottom:.5rem">Google Drive folder</h3>
+        <div class="breadcrumb" id="gd-breadcrumb">/ (root)</div>
+        <ul class="folder-list" id="gd-folder-list"></ul>
+        <input type="hidden" id="gd-selected-id" value="">
+        <input type="hidden" id="gd-selected-path-label" value="">
+        <div style="margin-top:.5rem;font-size:.8rem;color:#374151">Selected: <span id="gd-selected-label" style="font-weight:600">none</span></div>
+      </div>
+    </div>
+    <div style="display:flex;gap:.5rem;justify-content:flex-end;margin-top:1.25rem">
+      <button class="btn" style="background:#f3f4f6" onclick="closeModal()">Cancel</button>
+      <button class="btn btn-primary" onclick="savePair()">Add Pair</button>
+    </div>
+  </div>
+</div>
+
+<!-- Log -->
+<div class="card">
+  <h2>Recent Activity</h2>
+  <div id="log-container">
+    {% for e in log_entries %}
+    <div class="log-entry">
+      <span class="log-time">{{ e.created_at[:19].replace('T',' ') }}</span>
+      <span class="log-type {{ e.event_type }}">{{ e.event_type }}</span>
+      <span>{{ e.message }}</span>
+    </div>
+    {% else %}
+    <p style="color:#9ca3af;font-size:.875rem">No activity yet.</p>
+    {% endfor %}
+  </div>
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+// ── Sync ──────────────────────────────────────────────────────────────────
+async function triggerSync() {
+  const btn = event.target;
+  btn.disabled = true;
+  btn.textContent = 'Syncing…';
+  try {
+    const r = await fetch('/api/sync/run', {method:'POST'});
+    const d = await r.json();
+    document.getElementById('sync-status').textContent = d.message;
+    setTimeout(refreshLog, 3000);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Sync Now';
+  }
+}
+
+async function syncPair(id) {
+  const r = await fetch(`/api/sync/run/${id}`, {method:'POST'});
+  const d = await r.json();
+  alert(d.message);
+  setTimeout(refreshLog, 3000);
+}
+
+async function togglePair(id, enabled) {
+  await fetch(`/api/config/pairs/${id}`, {
+    method: 'PATCH',
+    headers: {'Content-Type':'application/json'},
+    body: JSON.stringify({enabled}),
+  });
+}
+
+async function deletePair(id) {
+  if (!confirm('Remove this sync pair? Existing files are not deleted.')) return;
+  await fetch(`/api/config/pairs/${id}`, {method:'DELETE'});
+  document.getElementById(`pair-${id}`)?.remove();
+}
+
+async function refreshLog() {
+  const r = await fetch('/api/sync/log?limit=50');
+  const d = await r.json();
+  const c = document.getElementById('log-container');
+  c.innerHTML = d.entries.map(e =>
+    `<div class="log-entry">
+      <span class="log-time">${e.created_at.slice(0,19).replace('T',' ')}</span>
+      <span class="log-type ${e.event_type}">${e.event_type}</span>
+      <span>${e.message}</span>
+    </div>`
+  ).join('') || '<p style="color:#9ca3af;font-size:.875rem">No activity yet.</p>';
+}
+
+setInterval(refreshLog, 30000);
+
+// ── Add Pair Modal ────────────────────────────────────────────────────────
+let icPath = '';
+let gdFolderId = 'root';
+let gdPathStack = []; // [{id, name}]
+
+function openModal() {
+  document.getElementById('modal-overlay').style.display = 'flex';
+  loadIcFolders('');
+  loadGdFolders('root', []);
+}
+function openAddPair() { openModal(); }
+function closeModal() {
+  document.getElementById('modal-overlay').style.display = 'none';
+  icPath = '';
+  gdFolderId = 'root';
+  gdPathStack = [];
+  document.getElementById('ic-selected-path').value = '';
+  document.getElementById('gd-selected-id').value = '';
+  document.getElementById('ic-selected-label').textContent = 'none';
+  document.getElementById('gd-selected-label').textContent = 'none';
+}
+
+async function loadIcFolders(path) {
+  icPath = path;
+  document.getElementById('ic-breadcrumb').textContent = path ? `/ ${path}` : '/ (root)';
+  const r = await fetch(`/api/icloud/folders?path=${encodeURIComponent(path)}`);
+  const d = await r.json();
+  const ul = document.getElementById('ic-folder-list');
+  ul.innerHTML = '';
+  if (path) {
+    const back = document.createElement('li');
+    back.innerHTML = '<span class="icon">↩</span> ..';
+    const parent = path.includes('/') ? path.slice(0, path.lastIndexOf('/')) : '';
+    back.onclick = () => loadIcFolders(parent);
+    ul.appendChild(back);
+  }
+  for (const item of d.items || []) {
+    const li = document.createElement('li');
+    const isFolder = item.type === 'folder' || item.type === 'FOLDER';
+    li.innerHTML = `<span class="icon">${isFolder ? '📁' : '📄'}</span>${item.name}`;
+    if (isFolder) {
+      li.onclick = () => {
+        document.querySelectorAll('#ic-folder-list li').forEach(x => x.classList.remove('selected'));
+        li.classList.add('selected');
+        document.getElementById('ic-selected-path').value = item.path;
+        document.getElementById('ic-selected-label').textContent = item.path;
+        loadIcFolders(item.path);
+      };
+    }
+    ul.appendChild(li);
+  }
+}
+
+async function loadGdFolders(folderId, stack) {
+  gdFolderId = folderId;
+  gdPathStack = stack;
+  const label = stack.length ? stack.map(x => x.name).join(' / ') : '(root)';
+  document.getElementById('gd-breadcrumb').textContent = `/ ${label}`;
+  const r = await fetch(`/api/gdrive/folders?folder_id=${encodeURIComponent(folderId)}`);
+  const d = await r.json();
+  const ul = document.getElementById('gd-folder-list');
+  ul.innerHTML = '';
+  if (stack.length > 0) {
+    const back = document.createElement('li');
+    back.innerHTML = '<span class="icon">↩</span> ..';
+    const parentStack = stack.slice(0, -1);
+    const parentId = parentStack.length ? parentStack[parentStack.length-1].id : 'root';
+    back.onclick = () => loadGdFolders(parentId, parentStack);
+    ul.appendChild(back);
+  }
+  for (const item of d.items || []) {
+    const li = document.createElement('li');
+    li.innerHTML = `<span class="icon">📁</span>${item.name}`;
+    li.onclick = () => {
+      document.querySelectorAll('#gd-folder-list li').forEach(x => x.classList.remove('selected'));
+      li.classList.add('selected');
+      const pathLabel = [...stack.map(x=>x.name), item.name].join(' / ');
+      document.getElementById('gd-selected-id').value = item.path;
+      document.getElementById('gd-selected-path-label').value = pathLabel;
+      document.getElementById('gd-selected-label').textContent = pathLabel;
+      loadGdFolders(item.path, [...stack, {id: item.path, name: item.name}]);
+    };
+    ul.appendChild(li);
+  }
+}
+
+async function savePair() {
+  const icPath = document.getElementById('ic-selected-path').value;
+  const gdId   = document.getElementById('gd-selected-id').value;
+  const gdPath = document.getElementById('gd-selected-path-label').value;
+
+  if (!icPath) { alert('Please select an iCloud folder.'); return; }
+  if (!gdId)   { alert('Please select a Google Drive folder.'); return; }
+
+  const r = await fetch('/api/config/pairs', {
+    method: 'POST',
+    headers: {'Content-Type':'application/json'},
+    body: JSON.stringify({icloud_path: icPath, gdrive_id: gdId, gdrive_path: gdPath}),
+  });
+  if (r.ok) {
+    closeModal();
+    location.reload();
+  } else {
+    alert('Failed to save pair. It may already exist.');
+  }
+}
+{% endblock %}

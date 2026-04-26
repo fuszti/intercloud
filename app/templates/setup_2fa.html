@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %} — iCloud 2FA Setup{% endblock %}
+{% block content %}
+<div style="max-width:420px;margin:4rem auto">
+  <div class="card">
+    <h2 style="margin-bottom:.5rem">iCloud Two-Factor Authentication</h2>
+    <p style="font-size:.875rem;color:#6b7280;margin-bottom:1.25rem">
+      Apple sent a 6-digit code to your trusted device. Enter it below to authorize this app.
+      This only needs to be done once — the session will be saved.
+    </p>
+    {% if error %}
+    <div class="error-box">{{ error }}</div>
+    {% endif %}
+    <form method="post" action="/setup/2fa" style="display:flex;flex-direction:column;gap:.75rem">
+      <input type="text" name="code" placeholder="000000" maxlength="6" pattern="\d{6}"
+             autocomplete="one-time-code" inputmode="numeric" autofocus
+             style="font-size:1.5rem;letter-spacing:.5rem;text-align:center">
+      <button type="submit" class="btn btn-primary">Verify</button>
+    </form>
+  </div>
+</div>
+{% endblock %}

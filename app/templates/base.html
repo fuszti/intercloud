@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>InterCloud{% block title %}{% endblock %}</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: system-ui, sans-serif; background: #f5f5f7; color: #1d1d1f; min-height: 100vh; }
+    header { background: #fff; border-bottom: 1px solid #e0e0e0; padding: 0 2rem; display: flex; align-items: center; gap: 1rem; height: 56px; }
+    header h1 { font-size: 1.1rem; font-weight: 600; }
+    .badge { display: inline-block; padding: 2px 8px; border-radius: 10px; font-size: 0.75rem; font-weight: 500; }
+    .badge-ok  { background: #d1fae5; color: #065f46; }
+    .badge-err { background: #fee2e2; color: #991b1b; }
+    .badge-warn { background: #fef3c7; color: #92400e; }
+    main { max-width: 1100px; margin: 2rem auto; padding: 0 1rem; display: flex; flex-direction: column; gap: 1.5rem; }
+    .card { background: #fff; border-radius: 12px; box-shadow: 0 1px 3px rgba(0,0,0,.08); padding: 1.5rem; }
+    .card h2 { font-size: 1rem; font-weight: 600; margin-bottom: 1rem; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.875rem; }
+    th { text-align: left; font-weight: 600; padding: 6px 8px; border-bottom: 2px solid #e0e0e0; }
+    td { padding: 6px 8px; border-bottom: 1px solid #f0f0f0; vertical-align: middle; }
+    tr:last-child td { border-bottom: none; }
+    button, .btn { cursor: pointer; border: none; border-radius: 8px; padding: 7px 14px; font-size: 0.85rem; font-weight: 500; }
+    .btn-primary { background: #0071e3; color: #fff; }
+    .btn-primary:hover { background: #0077ed; }
+    .btn-danger  { background: #fee2e2; color: #991b1b; }
+    .btn-danger:hover { background: #fecaca; }
+    .btn-sm { padding: 4px 10px; font-size: 0.8rem; }
+    input[type=text], input[type=password], input[type=email] {
+      border: 1px solid #d1d5db; border-radius: 8px; padding: 8px 12px;
+      font-size: 0.9rem; width: 100%; outline: none;
+    }
+    input:focus { border-color: #0071e3; box-shadow: 0 0 0 3px rgba(0,113,227,.15); }
+    .row { display: flex; gap: 1rem; }
+    .col { flex: 1; min-width: 0; }
+    .folder-list { list-style: none; max-height: 260px; overflow-y: auto; border: 1px solid #e0e0e0; border-radius: 8px; }
+    .folder-list li { padding: 8px 12px; cursor: pointer; display: flex; align-items: center; gap: 6px; font-size: 0.875rem; border-bottom: 1px solid #f3f4f6; }
+    .folder-list li:last-child { border-bottom: none; }
+    .folder-list li:hover { background: #f0f7ff; }
+    .folder-list li.selected { background: #dbeafe; font-weight: 600; }
+    .folder-list li .icon { font-size: 1rem; }
+    .breadcrumb { font-size: 0.8rem; color: #6b7280; margin-bottom: 6px; }
+    .error-box { background: #fee2e2; color: #991b1b; border-radius: 8px; padding: 10px 14px; margin-bottom: 1rem; font-size: 0.875rem; }
+    .log-entry { font-size: 0.8rem; padding: 4px 0; border-bottom: 1px solid #f3f4f6; display: flex; gap: 8px; }
+    .log-entry:last-child { border-bottom: none; }
+    .log-time { color: #9ca3af; white-space: nowrap; }
+    .log-type { font-weight: 600; min-width: 110px; }
+    .log-type.sync_start, .log-type.sync_complete { color: #065f46; }
+    .log-type.file_copied { color: #1e40af; }
+    .log-type.file_conflict { color: #92400e; }
+    .log-type.error { color: #991b1b; }
+    .status-bar { display: flex; gap: 1rem; align-items: center; flex-wrap: wrap; font-size: 0.875rem; }
+    .status-bar span { color: #6b7280; }
+  </style>
+  {% block head %}{% endblock %}
+</head>
+<body>
+<header>
+  <h1>☁ InterCloud</h1>
+  {% block header_extra %}{% endblock %}
+</header>
+<main>
+  {% block content %}{% endblock %}
+</main>
+<script>
+{% block scripts %}{% endblock %}
+</script>
+</body>
+</html>
